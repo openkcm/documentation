@@ -38,7 +38,7 @@ relying on them.
 * [**ADD-102: Krypton Root Authority Services**](krypton-root-authority-services.md) · retargeted
   * Served interfaces, root key provider administration, agent lifecycle RPCs, and the administrative action and target types.
 * [**ADD-103: Krypton Agent Services**](krypton-agent-services.md) · retargeted
-  * Startup and registration sequence, served gRPC services, local persistence, and span constraints. Agents serve no KMIP.
+  * Startup and registration sequence, served gRPC services, local persistence, span constraints, and the optional agent-side KMIP listener.
 * [**ADD-104: Workflow & Portal Contracts**](workflow-and-portal-contracts.md) · retargeted
   * The eight approval transitions, why approval and confirmation are separate, and which objects workflows cover.
 

@@ -7,12 +7,17 @@ date: 2026-11-16
 superseded-by: ACD-303
 ---
 
-> **Superseded on 2026-11-16.** This record divides KMIP operations between two
-> components, where only one serves KMIP at all. The Krypton root serves KMIP
-> when configured; agents serve none, and no KMIP request is forwarded between
-> components. The implemented surface is two read operations. See
-> [ACD-303](../acd/kmip-interface.md). No decision in this record survives, so
-> it is superseded rather than amended. Retained as history.
+> **Superseded on 2026-11-16; banner corrected 2026-12-13.** This record divides
+> KMIP operations between two components by verb, with one forwarding to the
+> other. That split does not exist: both the root and agents may serve a KMIP
+> listener when configured, each answers from the span its own process holds,
+> and nothing is forwarded. The implemented surface is two read operations in
+> both places. See [ACD-303](../acd/kmip-interface.md).
+>
+> The 2026-11-16 banner additionally claimed agents serve no KMIP at all, which
+> was wrong; that error is corrected here and in ACD-303 v2.0. No decision in
+> this record survives, so it remains superseded rather than amended. Retained
+> as history.
 
 # ADR-603: KMIP Functional Split between Core and Gateway
 

@@ -32,7 +32,7 @@ directly.
 | [`acd/`](../../acd/README.md) | **Why** the architecture is shaped as it is. Concept level. |
 | [`add/`](../../add/README.md) | **What** it is, precisely enough to build against. Schemas, validation rules, diagnostics. |
 | [`adr/`](../../adr/README.md) | **Which decisions** were taken, and what became of them. |
-| [`docs/`](../use-cases/README.md) | Capabilities, scenarios and business material. |
+| `docs/` | Capabilities, scenarios and business material. |
 
 Every ADD ends with a **Source of Truth** table naming the files that back it,
 so a statement can be re-verified rather than re-investigated. Start there when

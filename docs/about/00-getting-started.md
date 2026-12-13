@@ -35,7 +35,7 @@ itself.
 | Precise specifications to build against | [`add/`](../../add/README.md) |
 | Decisions and their history | [`adr/`](../../adr/README.md) |
 | What the platform can do today | [Capabilities reference](../functionalities/14072026-krypton.md) |
-| Scenarios and business material | [`docs/use-cases/`](../use-cases/README.md) |
+| Scenarios and business material | `docs/use-cases/` |
 | Working with the code | [Developer getting started](../developers/00-getting-started.md) |
 
 If you are new, start with

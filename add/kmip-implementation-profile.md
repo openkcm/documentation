@@ -22,8 +22,10 @@ The concept is in [ACD-303](../acd/kmip-interface.md).
 KMIP is served by the Krypton root, and only when KMIP configuration is
 present. With no such configuration, no listener is started.
 
-Agents serve no KMIP endpoint, and no KMIP request is forwarded between
-components.
+Agents may also serve a KMIP listener, when one is present in the configuration
+delivered to them at registration. The operation surface below is identical in
+both places. No KMIP request is forwarded between components: a listener answers
+from the span its own process holds.
 
 ## Supported Operations
 
