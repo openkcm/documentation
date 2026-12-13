@@ -1,3 +1,19 @@
+---
+id: ADR-601
+title: Crypto (Krypton) Central Orchestration and KEK Lifecycle
+type: Architecture Design Record
+status: Superseded
+date: 2026-11-16
+superseded-by: ACD-202
+---
+
+> **Superseded on 2026-11-16.** The Core/Gateway component model this record
+> assumes does not exist. Krypton is a root authority plus agents, and the
+> delegation between them is a claim made by an agent's boundary key and
+> validated centrally, not a key distributed outward. See
+> [ACD-202](../acd/krypton-root-authority.md) and
+> [ACD-203](../acd/krypton-agent.md). Retained as history.
+
 # ADR-601: Crypto (Krypton) Central Orchestration and KEK Lifecycle
 
 | Status | Date | Document Type |
@@ -46,5 +62,5 @@ Every L2 and L3 key managed by the Core transitions through strict states:
     * *Mitigation:* A "Pre-Warm" API allows the CMK Service to signal the Core to load keys for a high-priority tenant *before* traffic hits.
 
 ## References
-* [ACD-202: OpenKCM Crypto (Krypton) – Regional Governance](../acd/crypto-core-regional-governance-and-unsealing.md)
+* [ACD-202: Krypton Root Authority](../acd/krypton-root-authority.md)
 * [ADR-304: IVK Metadata Persistence & Cache-Policy](ivk-metadata-persistence-and-cache-policy.md)

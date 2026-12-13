@@ -1,3 +1,21 @@
+---
+id: ADR-604
+title: Sub-Millisecond Latency KPIs and Measurement
+type: Architecture Design Record
+status: Superseded
+date: 2026-11-16
+superseded-by: ACD-203
+---
+
+> **Superseded on 2026-11-16.** The targets in this record are expressed against
+> the Gateway component, which does not exist, and no measurement apparatus
+> establishing them was found. Latency is a deployment outcome rather than an
+> architectural property, and no current document asserts a figure. The
+> architectural basis for locality — an agent holding a declared span close to
+> the workloads it serves — is in [ACD-203](../acd/krypton-agent.md). Retained
+> as history; a performance record should be written against measurements when
+> they exist.
+
 # ADR-604: Sub-Millisecond Latency KPIs and Measurement
 
 | Status | Date | Document Type |
@@ -43,4 +61,4 @@ We will implement **Client-Side Histogram Metrics** in the OpenKCM SDK and Sidec
 
 ## References
 * [Google SRE Book: Golden Signals](https://sre.google/sre-book/monitoring-distributed-systems/)
-* [ACD-203: Crypto (Krypton) Gateway Performance](../acd/crypto-gateway–high-performance-ephemeral-data-plane.md)
+* [ACD-203: Krypton Agent](../acd/krypton-agent.md)

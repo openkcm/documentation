@@ -1,41 +1,79 @@
 # OpenKCM Architecture Concept Design (ACD) Index
 
-This index defines the high-level conceptual frameworks and strategic paradigms that govern the OpenKCM ecosystem. These documents articulate the "Value Engine" philosophy, explaining how OpenKCM solves the "Trust Paradox" by structurally decoupling Governance (Intent) from Execution (Action).
+Architecture Concept Design documents explain **why** OpenKCM is shaped the way
+it is. Each states the forces behind a design, the design itself at concept
+level, the reasoning, what follows for operators and integrators, and — in a
+mandatory Boundaries section — what the design does *not* provide.
 
-### I. Strategic Core & Governance Control Plane
-* [**ACD-100: OpenKCM Strategic Vision & Cryptographic Governance Model**](openkcm-strategic-vision.md)
-  * **Concept**: Defines OpenKCM as a "Value Engine" that separates Global Policy (CMK) from Regional Execution (Crypto). It establishes the business case for "Liability Shift" and the technical foundation for solving the Trust Paradox.
-* [**ACD-101: OpenKCM CMK (Customer Master Key) – Governance Control Plane**](cmk-governance-control-plane.md)
-  * **Concept**: The **OpenKCM CMK Service** acts as the centralized "Brain" and governance anchor of the platform, decoupling the **Policy of Sovereignty** (ownership/identity) from the **Execution of Cryptography** (encryption/decryption). It serves as the authoritative Single Pane of Glass for managing tenant registries, enforcing global compliance policies, and orchestrating the "Sovereign Link" to external Hardware Roots of Trust (L1), ensuring that while execution is distributed for scale, control remains centralized for security.
-* [**ACD-102: OpenKCM CMK & Sovereign Portal**](cmk-service-portal.md)
-  * **Concept**: The "Human Head" of the platform. Covers the Sovereign Portal, the administrative workflows for BYOK/HYOK, and the "Sovereign Kill-Switch" that allows customers to revoke L1 keys and instantly lock global data.
-* [**ACD-103: CMK Registry & Global Tenant Governance**](cmk-registry-and-tenant-metadata-governance.md)
-  * **Concept**: The "Ledger of Trust" and Source of Truth. It manages the immutable intent of the system, mapping Tenants to L1 References and defining the "Desired State" for the Orbital engine.
-* [**ACD-104: Identity & Zero-Trust Authorization**](identity-and-zero-trust-authorization.md)
-  * **Concept**: The security mesh integrating mTLS service identities and JWT-based human sessions. It defines how Cedar policies enforce strict isolation between the Governance and Execution planes.
-* [**ACD-105: Sovereign Audit & Immutable Logging**](sovereign-audit-and-immutable-logging.md)
-  * **Concept**: The architecture for high-volume, tamper-proof logging. Defines how the platform generates signed "Proofs of Access" for every cryptographic operation and separates the Log Plane from the Control Plane to satisfy strict compliance (SOC2, WORM).
+Specifications live in [`add/`](../add/README.md); decisions and their history
+live in [`adr/`](../adr/README.md).
 
-### II. The Execution Plane (Regional & Gateway)
-* [**ACD-201: Orbital – State Synchronization & Task Reconciliation**](orbital–state-synchronization-and-task-reconciliation.md)
-  * **Concept**: The distributed nervous system bridging the CMK (Intent) and Crypto (Action). It utilizes an asynchronous event bus to broadcast priority revocation events and reconcile configuration drift across the global mesh.
-* [**ACD-202: OpenKCM Crypto (Krypton) – Regional Governance & KMIP Unsealing**](crypto-core-regional-governance-and-unsealing.md)
-  * **Concept**: The regional authority responsible for the "Recursive Unsealing" of the L1 $\rightarrow$ L2 $\rightarrow$ L3 chain. It acts as the stateless execution engine for L4 Wrap/Unwrap operations without persisting data keys.
-* [**ACD-203: OpenKCM Crypto (Krypton) Gateway – High-Performance Ephemeral Data Plane**](crypto-edge–high-performance-ephemeral-data-plane.md)
-  * **Concept**: The forward-deployed interface located at the workload gateway. It manages ephemeral L4 Data Encryption Keys (DEKs) to deliver sub-millisecond cryptographic performance while maintaining strict isolation.
+## Conventions
 
-### III. Cryptographic Mechanics & Standards
-* [**ACD-301: The Layered Key Hierarchy (L1 → L4)**](layered-key-hierarchy-(L1→L4).md)
-  * **Concept**: The formal definition of "Mathematical Sovereignty." Details the dependency chain: L1 (External Root) $\rightarrow$ L2 (Tenant) $\rightarrow$ L3 (Service) $\rightarrow$ L4 (Data Record).
-* [**ACD-302: Root of Trust & MasterKey Bootstrap**](root-of-trust-and-masterkey-bootstrap.md)
-  * **Concept**: The bootstrapping protocol for the internal Crypto (Krypton), utilizing Shamir Secret Sharing (SSS) or Seal Auto-Unseal mechanisms to establish the initial secure memory space.
-* [**ACD-303: KMIP Integration & Crypto Data Plane**](kmip-integration-and-crypto-data-plane.md)
-  * **Concept**: The interface standard. How OpenKCM utilizes the OASIS KMIP protocol over mTLS to standardize cryptographic requests from SaaS applications.
-* [**ACD-304: Key Rotation Strategies & Lifecycle Management**](key-rotation-strategies-and-lifecycle-management.md)
-  * **Concept**: The automated logic for time-based and event-based rotation. Defines "Lazy Re-encryption" vs. "Deep Re-keying" strategies to ensure security hygiene without forcing application downtime.
+Every ACD carries YAML front matter with `id`, `title`, `type`, `status`,
+`date`, and where applicable `supersedes` and `specified-by`. Documents were
+rewritten on 2026-11-16 against the `krypton`, `cmk`, `registry`, `orbital` and
+`extauthz` repositories; claims that could not be verified there were removed
+rather than restated.
 
-### IV. Ecosystem Integration & Resilience
-* [**ACD-401: OpenKCM Plugin Architecture & Abstraction Layers**](pluggable-keystore-interface-ksi-framework.md)
-  * **Concept**: The abstraction layer allowing OpenKCM to support heterogeneous external providers (AWS KMS, Azure Key Vault, GCP KMS, Thales, Fortanix) through a unified driver model.
-* [**ACD-402: Global Resilience & Sovereign Reconciliation**](global-resilience-and-sovereign-reconciliation.md)
-  * **Concept**: The strategy for cross-region disaster recovery, ensuring that Orbital can re-hydrate regional node state from the central Registry without compromising cryptographic boundaries.
+**Terminology.** The corpus uses the vocabulary the implementation uses:
+
+| Term | Meaning |
+| :--- | :--- |
+| **chain** | The declared, ordered sequence of keys, each wrapping the next. |
+| **kind** | The operator-chosen name of one position in the chain. |
+| **role** | What a position is structurally for: `root`, `kek`, `tek`, `dek`. |
+| **span / segment** | A contiguous range of the chain assigned to one component. |
+| **topology** | The assignment of spans to the root and to agents. |
+| **version / revision** | Which key material; which wrapping of that material. |
+| **root** / **agent** | The Krypton central authority; a component holding a delegated span. |
+
+The historical **L1–L4** vocabulary maps onto this and is retained in one place
+only: [ACD-301, Appendix A](key-hierarchy-and-roles.md#appendix-a-the-l1l4-profile).
+Other documents use roles and kinds and link there.
+
+---
+
+## I. Strategy & Governance
+
+* [**ACD-100: OpenKCM Strategic Vision & Governance Model**](openkcm-strategic-vision.md)
+  * What OpenKCM is for, how governance and execution are divided, and which properties are worth selling — each tied to a verified mechanism.
+* [**ACD-101: CMK Governance Control Plane**](cmk-governance-control-plane.md)
+  * What CMK governs, how a governance decision is made and recorded, and why deciding is separated from executing.
+* [**ACD-102: Portal & Multi-Party Authorization**](portal-and-multi-party-authorization.md)
+  * How an administrative decision is proposed, reviewed and executed, and what the platform enforces about who may do each.
+* [**ACD-103: Registry — Tenant & System Inventory**](registry-tenant-and-system-inventory.md)
+  * What the registry service holds, why tenant existence is recorded apart from tenant governance, and where regional placement is decided.
+* [**ACD-104: Identity & Authorization**](identity-and-zero-trust-authorization.md)
+  * Where authorization decisions are made, why there are two levels, and what each can decide.
+* [**ACD-105: Audit & Traceability**](audit-and-traceability.md)
+  * What is recorded, by which component, and which audit properties are and are not provided.
+
+## II. Execution
+
+* [**ACD-201: Orbital — Job & Task Orchestration**](orbital-job-and-task-orchestration.md)
+  * How work spanning components is dispatched, tracked and resumed, and why it is modelled as jobs and tasks rather than messages.
+* [**ACD-202: Krypton Root Authority**](krypton-root-authority.md)
+  * What the Krypton root is responsible for, and why authority over the top of a chain is concentrated in one component.
+* [**ACD-203: Krypton Agent**](krypton-agent.md)
+  * What an agent is responsible for, and what it means for a component other than the root to hold part of a chain.
+
+## III. Cryptographic Mechanics
+
+* [**ACD-301: Key Hierarchy, Roles & Topology**](key-hierarchy-and-roles.md)
+  * The declared chain, the four roles, and the topology assigning spans to components. The keystone document, and the single home of the L1–L4 mapping.
+* [**ACD-302: Root of Trust & Apex Protection**](root-of-trust-and-masterkey-bootstrap.md)
+  * How the chain apex is protected by external providers, how that protection changes over time, and why the apex itself is not rotated.
+* [**ACD-303: KMIP Interface**](kmip-interface.md)
+  * What role KMIP plays, which component serves it, and why it is an interoperability surface rather than the data plane.
+* [**ACD-304: Key Rotation & Lifecycle Management**](key-rotation-strategies-and-lifecycle-management.md)
+  * How a key enters and leaves service, and why rotating a key high in a chain costs what it does.
+
+## IV. Ecosystem & Resilience
+
+* [**ACD-401: Extension Points — Plugins, Vaults & Sealers**](extension-points-plugins-vaults-and-sealers.md)
+  * The three places OpenKCM is extensible, and why they are separate mechanisms rather than one.
+* [**ACD-402: Resilience & Component Independence**](resilience-and-component-independence.md)
+  * Which components can continue without which others, and what is guaranteed when they cannot reach one another.
+* [**ACD-403: Application Integration Patterns & SDKs**](application-integration-patterns-and-sdks.md)
+  * *Draft.* A placeholder recording what the document must cover and pointing at the interfaces that exist today.

@@ -1,3 +1,19 @@
+---
+id: ADR-603
+title: KMIP Functional Split between Core and Gateway
+type: Architecture Design Record
+status: Superseded
+date: 2026-11-16
+superseded-by: ACD-303
+---
+
+> **Superseded on 2026-11-16.** This record divides KMIP operations between two
+> components, where only one serves KMIP at all. The Krypton root serves KMIP
+> when configured; agents serve none, and no KMIP request is forwarded between
+> components. The implemented surface is two read operations. See
+> [ACD-303](../acd/kmip-interface.md). No decision in this record survives, so
+> it is superseded rather than amended. Retained as history.
+
 # ADR-603: KMIP Functional Split between Core and Gateway
 
 | Status | Date | Document Type |
@@ -57,6 +73,6 @@ If the Crypto (Krypton) Gateway receives a Control Path request (e.g., `Destroy 
 * **Partial Failure Modes:** If the link between Gateway and Core is down, `Create L4` works (Availability), but `Rotate L3` fails (Consistency). This is an acceptable trade-off for the "AP" (Availability/Partition) design of the Data Plane.
 
 ## References
-* [ACD-303: KMIP Integration & Crypto Data Plane](../acd/kmip-integration-and-crypto-data-plane.md)
-* [ACD-203: Crypto (Krypton) Gateway – High-Performance Ephemeral Data Plane](../acd/crypto-gateway–high-performance-ephemeral-data-plane.md)
-* [ADR-602: Crypto (Krypton) Gateway Workload Orchestration](crypto-gateway-workload-orchestration-and-dek-lifecycle.md)
+* [ACD-303: KMIP Interface](../acd/kmip-interface.md)
+* [ACD-203: Krypton Agent](../acd/krypton-agent.md)
+* [ADR-602: Crypto (Krypton) Gateway Workload Orchestration](crypto-edge-workload-orchestration-and-dek-lifecycle.md)

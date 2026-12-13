@@ -1,3 +1,19 @@
+---
+id: ADR-304
+title: IVK Metadata Persistence & Cache-Policy
+type: Architecture Design Record
+status: Superseded
+date: 2026-11-16
+superseded-by: ADD-203
+---
+
+> **Superseded on 2026-11-16.** This record depends on the IVK, which does not
+> exist — see [ADR-301](ivk-architecture.md). Key and key-version records are
+> persisted as described in
+> [ADD-204](../add/key-lifecycle-states-and-key-tree.md); no key-material cache
+> policy of the kind described here is part of the implemented system.
+> Retained as history.
+
 # ADR-304: IVK Metadata Persistence & Cache-Policy
 
 | Status | Date | Document Type |

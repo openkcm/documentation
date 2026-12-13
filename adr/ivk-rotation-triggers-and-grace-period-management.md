@@ -1,3 +1,21 @@
+---
+id: ADR-303
+title: IVK Rotation Triggers & Grace Period Management
+type: Architecture Design Record
+status: Superseded
+date: 2026-11-16
+superseded-by: ADD-203
+---
+
+> **Superseded on 2026-11-16.** This record depends on the IVK, which does not
+> exist — see [ADR-301](ivk-architecture.md). Rotation in the implemented
+> system re-protects descendants rather than replacing their material, and a
+> re-wrap in flight is recorded on the affected key version rather than managed
+> by a grace period. See
+> [ADD-203](../add/key-version-revision-and-rewrap.md). Whether rotation is
+> scheduled or triggered by policy is not settled by any current record.
+> Retained as history.
+
 # ADR-303: IVK Rotation Triggers & Grace Period Management
 
 | Status | Date | Document Type |

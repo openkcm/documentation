@@ -1,3 +1,19 @@
+---
+id: ADR-302
+title: IVK Mapping Logic to L2 Tenant Keys
+type: Architecture Design Record
+status: Superseded
+date: 2026-11-16
+superseded-by: ADD-203
+---
+
+> **Superseded on 2026-11-16.** This record depends on the IVK, which does not
+> exist — see [ADR-301](ivk-architecture.md). Parentage in the implemented
+> system is positional: a key's parent is the chain position declared before
+> it, and a key version records which version of that parent protected it. See
+> [ACD-301](../acd/key-hierarchy-and-roles.md) and
+> [ADD-203](../add/key-version-revision-and-rewrap.md). Retained as history.
+
 # ADR-302: IVK Mapping Logic to L2 Tenant Keys
 
 | Status | Date | Document Type |
@@ -54,4 +70,4 @@ When the Crypto (Krypton) receives a request for a Tenant's L2 key:
 ## References
 * [ADR-102: Tiered Envelope Encryption](tiered-envelope-encryption-model.md)
 * [ADR-301: The IVK (Internal Versioned Key) Architecture](ivk-architecture.md)
-* [ACD-301: The Layered Key Hierarchy](../acd/layered-key-hierarchy-(L1→L4).md)
+* [ACD-301: Key Hierarchy, Roles & Topology](../acd/key-hierarchy-and-roles.md)

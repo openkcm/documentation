@@ -1,3 +1,18 @@
+---
+id: ADR-101
+title: Separation of Governance and Execution
+type: Architecture Design Record
+status: Active
+date: 2026-11-16
+---
+
+> **Reaffirmed on 2026-11-16.** This decision holds and is implemented. CMK and
+> Krypton are separate services with separate persistence, bridged by
+> `cmk-krypton-bridge`. Component names in the text below predate the current
+> architecture; read "Crypto" as the Krypton root and its agents. See
+> [ACD-101](../acd/cmk-governance-control-plane.md) and
+> [ACD-202](../acd/krypton-root-authority.md).
+
 # ADR-101: The "Church & State" Separation of Governance and Execution
 
 | Status | Date | Document Type |

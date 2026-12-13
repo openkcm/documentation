@@ -1,67 +1,233 @@
-# ACD-302: Root of Trust & MasterKey Bootstrap
+---
+id: ACD-302
+title: Root of Trust & Apex Protection
+type: Architecture Concept Design
+status: Active
+version: 2.0
+date: 2026-12-10
+supersedes: ACD-302 Root of Trust & MasterKey Bootstrap
+specified-by: ADD-202, ADD-105
+verified-against: krypton @ 0.4.0
+---
 
-| Status | Date | Document Type |
+# ACD-302: Root of Trust & Apex Protection
+
+## Document Control
+
+| Version | Date | Change |
 | :--- | :--- | :--- |
-| **Active** | 2026-02-02 | Architecture Concept Design |
+| 1.0 | 2026-11-16 | Rewritten against the implementation. Removed Shamir-based bootstrap, which was never built. |
+| 2.0 | 2026-12-10 | External key binding (`yok`) is now an implemented, operator-facing concept; AWS KMS is the first concrete external provider. Corrected the boundary that denied a BYOK distinction. |
 
-## Overview
-The **Root of Trust** is the foundational security pillar of the OpenKCM ecosystem. It defines how the platform establishes its identity, maintains multi-tenant isolation, and bootstraps its internal cryptographic engines across multi-cloud environments.
+## Purpose
 
-OpenKCM is designed to eliminate **"Blind Trust"** in the service provider. By utilizing a strictly hierarchical key model and pluggable unsealing mechanisms, the platform ensures that the ultimate root of authority always rests with the customer (via L1 keys) or a distributed set of stakeholders (via Shamir Secret Sharing).
+How the apex of a key chain is protected, how that protection is changed over
+time, and why the apex itself is not rotated.
 
-## Layered Key Hierarchy Overview (L1 → L4)
-OpenKCM employs a recursive envelope encryption model where each layer cryptographically binds the layer beneath it. This ensures that revoking access at a higher level instantly and mathematically invalidates all downstream data access.
+## Context
 
-### Layer Responsibilities & Storage
+The apex key cannot be protected by another Krypton key — there is nothing
+above it. Its protection therefore comes from outside the system, which makes
+every property of the apex a property of an external dependency: its
+availability, its credentials, and the trust placed in whoever operates it.
 
-| Layer | Scope | Purpose | Owner | Storage Location |
-| :--- | :--- | :--- | :--- | :--- |
-| **L1** | Global | **Customer Master Key (CMK)**: The ultimate kill-switch. Never leaves the customer's external hardware. | **Customer** | External KMS/HSM (AWS, Azure, Thales) |
-| **L2** | Tenant | **Tenant Root**: Provides mathematical siloing between customers. Derived only after L1 handshake. | **Core** | Regional Core Vault (Encrypted) / Core RAM (Plaintext) |
-| **L3** | Service | **Service Key (KEK)**: Isolates specific domains (e.g., "Payments", "Logs"). Used to wrap L4s. | **Core** | Regional Core Vault (Encrypted) / Core RAM (Plaintext) |
-| **L4** | Workload | **Data Key (DEK)**: Ephemeral keys for high-speed local encryption. | **Gateway** | **Gateway Pluggable Internal Vault** (Ciphertext) |
+That creates a tension. Depending on one external provider makes the apex as
+available as that provider and no more. Depending on several raises the question
+of which are acceptable, and who decides.
 
-## MasterKey Management (Platform Bootstrap)
-Before the **OpenKCM Crypto (Krypton) Core** can process any tenant data, it must first "Unlock Itself." This process relies on the **MasterKey**—the cryptographic root of the Regional Core itself (distinct from Customer L1 keys).
+There is also a commercial dimension that is not merely presentational. A
+customer who asks "can you read my data?" is asking who holds the material at
+the top of the chain. An architecture that cannot answer that mechanically has
+to answer it with a promise.
 
-OpenKCM supports two primary bootstrap modes for the Regional Core:
+## Concept
 
-### 1. Shamir Secret Sharing (SSS) – The "Four-Eyes" Strategy
-In high-security, sovereign, or regulated deployments, the MasterKey is never stored in a single location.
-* **Mechanism**: The MasterKey is split into **N shards** (e.g., 5); a minimum threshold of **M shards** (e.g., 3) is required to reconstruct the key.
-* **Stakeholder Control**: Shards are distributed across different cloud providers, regions, or physical stakeholders to prevent single-point compromise.
-* **Recovery**: Requires a manual or orchestrated multi-party ceremony to bring the Regional Core online.
+### The apex is protected by providers drawn from an allow-list
 
-### 2. Auto-Unseal – The "Cloud-Native" Strategy
-Designed for high-availability, automated containerized environments where manual intervention is not feasible.
-* **Mechanism**: The MasterKey is "sealed" (encrypted) by a trusted Cloud KMS (e.g., AWS KMS) or an on-premise HSM.
-* **Automated Flow**: At startup, the Core identifies itself via mTLS/IAM, requests the external KMS to unseal the MasterKey, and boots into memory.
-* **Benefit**: Enables zero-touch recovery and seamless horizontal scaling of Core nodes.
+The apex's specification names two things: the vault that holds its protected
+form, and the set of protection providers permitted to protect it. At least one
+permitted provider is required; the specification is rejected otherwise.
 
-## Keystore Integration Archetypes
-OpenKCM abstracts complex provider APIs into a unified **Sovereign Link** interface, supporting three primary integration patterns for the L1 Root:
+The allow-list is the control, not the provider choice. Which mechanisms are
+acceptable for the most sensitive key in a deployment is declared configuration,
+reviewable before the system runs, rather than something determined by whichever
+provider a caller happens to name at runtime.
 
-* **BYOK (Bring/Link Your Own Key)**: Customer provides key material (or a reference to it) to be managed within the provider's KMS environment. The Core "Links" to this key for L2 unsealing.
-* **HYOK (Hold Your Own Key)**: Key material never leaves the customer's physical HSM; OpenKCM sends "Wrap/Unwrap" requests over the network to the hardware anchor.
-* **CYOK (Control Your Own Key)**: Full lifecycle management where the customer maintains the key policy in their native cloud account, and OpenKCM operates as a delegated principal.
+### Several providers may protect the apex at once
 
-## Security Controls & Operational Integrity
+The permitted set is a list, and more than one provider may hold protection of
+the apex concurrently.
 
-### Cryptographic Isolation
-* **Mathematical Siloing**: Tenant A’s L2 key is wrapped by an L1 key that Tenant B cannot access. Cross-tenant leakage is physically impossible at the hardware level.
-* **Split-Execution Memory**: The **Gateway** never holds L2 or L3 keys. The **Core** never persists L4 keys. This limits the blast radius of any single component compromise.
+```mermaid
+flowchart TB
+    APEX["Chain apex<br/>material in protected memory when unsealed"]
 
-### Access & Separation of Duties
-* **Governance vs. Execution**: CMK Service administrators (who manage policy in the Control Plane) cannot access the Crypto (Krypton) Core memory where unsealed keys reside.
-* **Four-Eyes Principle**: Optional SSS enforcement ensures that no single rogue administrator can bootstrap the Regional Core or export the MasterKey.
+    subgraph ALLOW["Allow-list — declared in the apex specification"]
+        P1["Provider A<br/>e.g. AWS KMS"]
+        P2["Provider B<br/>e.g. a second account or region"]
+    end
 
-### Compliance & Audit
-* **Non-Repudiable Logs**: Every key generation, rotation, or unwrap event generates a unique Correlation ID.
-* **End-to-End Traceability**: Correlation IDs link internal application requests directly to the customer’s own CloudTrail or KMS logs, providing verifiable proof that **only authorized L1 access occurred**.
+    VAULT[("Vault<br/>holds the protected form")]
 
-## Summary
-ACD-302 establishes the **Sovereignty Firewall** of the OpenKCM platform. By enforcing a strict distinction between the **Platform Root** (MasterKey) and the **Tenant Root** (L1), the architecture ensures that:
+    APEX --- VAULT
+    P1 -->|"seals / unseals"| APEX
+    P2 -->|"seals / unseals"| APEX
 
-1.  **Sovereignty is Absolute**: The customer’s L1 key remains the ultimate "Kill Switch."
-2.  **Platform is Resilient**: The Core can be bootstrapped automatically (Auto-Unseal) or securely (Shamir) depending on the threat model.
-3.  **Liability is Minimized**: The provider shifts the risk of root-key compromise back to the hardware-backed customer account.
+    style ALLOW stroke-dasharray: 4 3
+```
+
+This decouples apex availability from any single external dependency. A
+deployment whose provider is unreachable is not a deployment whose apex is
+lost, provided another permitted provider holds it. It also makes migration
+between providers a sequence of ordinary operations rather than a re-keying
+event.
+
+**It is a redundancy control, not a separation-of-duties control.** Any one
+permitted provider is sufficient to recover the apex. Nothing here requires two
+parties to cooperate, and material that presents this as satisfying dual-control
+obligations is wrong. Multi-party control exists in OpenKCM, but over
+administrative *change* rather than over key recovery — see
+[ACD-102](portal-and-multi-party-authorization.md).
+
+### External key binding is the customer's hold on the chain
+
+A binding attaches the apex to a key the customer owns in their own provider.
+Four operations exist over it, and they are exposed to operators as commands as
+well as RPCs:
+
+| Operation | Effect | CLI |
+| :--- | :--- | :--- |
+| Bind | Attach the apex to an external key, extending the set of providers protecting it. | `kr yok bind` |
+| Rotate authentication | Replace the credentials used to reach the provider. | `kr yok rotate-auth` |
+| Rotate the provider key | Replace the external key material protecting the apex. | `kr yok rotate-key` |
+| Unbind | Withdraw a provider from the set. | `kr yok unbind` |
+
+None of them replaces the apex's own key material.
+
+This is where sovereignty stops being a claim and becomes a mechanism. The
+customer holds the external key; withdrawing the platform's access to it is an
+action they take in their own provider, not a request to the operator. The
+platform cannot prevent it, which is the point.
+
+### Provider bindings have a lifecycle; the apex does not
+
+What changes over time is the envelope around the apex and the credentials used
+to open it — never the apex itself. Rotation hygiene applies to the external
+material and the credentials, which are the parts exposed to an external system.
+
+```mermaid
+stateDiagram-v2
+    [*] --> Unbound
+    Unbound --> Bound: bind
+    Bound --> Bound: rotate-auth
+    Bound --> Bound: rotate-key
+    Bound --> Unbound: unbind
+    note right of Bound
+        Apex key material is
+        unchanged throughout
+    end note
+```
+
+### The vault is tenant-aware, and erasure is a first-class operation
+
+Protected material is held through a vault interface that operates per tenant:
+preparing a tenant, importing, exporting and destroying individual secrets, and
+destroying a tenant outright.
+
+Destroying a tenant's vault contents is the platform's erasure primitive. Where
+a chain's upper protection is withdrawn, the material beneath becomes
+unrecoverable without any need to locate and overwrite the data it protected.
+Cryptographic erasure is consequently a vault operation rather than a data
+operation — which is what makes a deletion obligation satisfiable over data
+spread across systems, replicas and backups.
+
+### Unprotected material is confined while in use
+
+Apex material that has been unsealed exists only in memory, within a protected
+container rather than ordinary heap allocations, so it is not incidentally
+copied, swapped or captured. The mechanism is specified in
+[ADD-303](../add/secure-memory-and-zeroization.md).
+
+## Rationale
+
+**Permitted providers are declared rather than discovered** because the set of
+mechanisms trusted with the apex is a security decision, and a security decision
+made implicitly at runtime cannot be reviewed.
+
+**Several providers are allowed concurrently** because an apex with one
+protector inherits that protector's availability. The alternative — a single
+provider plus an escrowed copy of the material — reintroduces exactly the
+plaintext custody the design avoids.
+
+**The apex is not rotated because its protection can be.** Replacing apex
+material would invalidate every envelope beneath it; replacing the envelope
+around it achieves the same hygiene at a fraction of the cost. Rotation
+therefore targets the provider key and the credentials, which are the components
+with external exposure.
+
+**Binding is exposed to operators directly** because the customer's hold on
+their own key is not an internal implementation detail. If exercising it
+required a support request, it would not be a hold.
+
+## Implications
+
+**For operators.** Apex protection is configuration, validated at startup; a
+specification naming no permitted provider will not start. Provider credentials
+and provider keys rotate without a key ceremony. `kr yok unbind` of the last
+binding that can recover a key is irreversible by design.
+
+**For integrators.** There is no operation that rotates the apex, and none
+should be expected. Migration between external providers is bind-then-unbind.
+
+**For compliance.** The mechanisms permitted to protect the apex are enumerated
+in configuration; provider credentials rotate independently of key material;
+tenant erasure is achievable by destroying vault contents rather than by
+overwriting data. Dual control over key recovery is **not** provided — see
+above.
+
+## Boundaries
+
+This concept does not provide:
+
+- **Threshold or split-knowledge reconstruction.** No (M,N) sharing scheme
+  protects the apex. Documents describing a multi-party reconstruction ceremony
+  as a bootstrap mode, or as satisfying dual-control obligations, describe a
+  mechanism that is not present.
+- **A platform root distinct from the chain apex.** There is one apex per chain.
+  Documents describing a platform MasterKey separate from the customer-facing
+  root, or several master keys with distinct purposes, do not correspond to the
+  model.
+- **Rotation of apex key material.** See above.
+- **Hardware-level cross-tenant separation.** Tenant separation is described in
+  [ACD-301](key-hierarchy-and-roles.md) and
+  [ADD-402](../add/tenant-isolation-and-persistence.md), and is enforced in the
+  application and in key identity rather than by hardware.
+- **A general catalogue of external providers.** AWS KMS is implemented. Other
+  providers require an implementation of the sealing interface; naming them as
+  supported before one exists overstates the position.
+
+## Appendix A: Custody Models
+
+Earlier material described BYOK, HYOK and CYOK as distinct architectural
+mechanisms. They are not three mechanisms — they are three custody arrangements
+over the same binding, differing in where the external key lives and who
+administers it:
+
+| Arrangement | Where the external key lives | What the binding does |
+| :--- | :--- | :--- |
+| **Bring your own key** | The customer's provider account, created or imported by them. | The apex is sealed against it; the platform holds credentials to use it, never the material. |
+| **Hold your own key** | The customer's own HSM or account, which the platform can reach but not administer. | As above; the customer can revoke the platform's access unilaterally. |
+| **Control your own key** | The customer's account, with key policy administered entirely by them. | As above; policy changes at the provider take effect without the platform's involvement. |
+
+The architecture does not branch on these. In all three the platform holds a
+binding and credentials, and never the external key material — which is why the
+distinction is commercial and operational rather than structural.
+
+## References
+
+- [ACD-202: Krypton Root Authority](krypton-root-authority.md)
+- [ACD-301: Key Hierarchy, Roles & Topology](key-hierarchy-and-roles.md)
+- [ACD-304: Key Rotation & Lifecycle Management](key-rotation-strategies-and-lifecycle-management.md)
+- [ADD-105: Krypton Operator CLI](../add/krypton-operator-cli.md)
+- [ADD-202: Sealer Interface & Key Material Protection](../add/sealer-interface-and-key-material-protection.md)
+- [ADD-402: Tenant Isolation & Persistence](../add/tenant-isolation-and-persistence.md)

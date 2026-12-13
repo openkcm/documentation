@@ -1,3 +1,19 @@
+---
+id: ADR-602
+title: Crypto (Krypton) Gateway Workload Orchestration and DEK Lifecycle
+type: Architecture Design Record
+status: Superseded
+date: 2026-11-16
+superseded-by: ACD-203
+---
+
+> **Superseded on 2026-11-16.** There is no Gateway component. Agents hold a
+> declared span of the chain, serve gRPC rather than KMIP, and obtain their
+> configuration from the root at registration. This record also contained an
+> unresolved inline correction about whether the Gateway held or stored a
+> service key; the question is moot, as neither the component nor the tier
+> exists. See [ACD-203](../acd/krypton-agent.md). Retained as history.
+
 # ADR-602: Crypto (Krypton) Gateway Workload Orchestration and DEK Lifecycle
 
 | Status | Date | Document Type |
@@ -57,5 +73,5 @@ The Gateway is **Stateless**. It does *not* store L4 keys in a local database.
     * *Mitigation:* The L3 key is typically scoped to a specific service (not the whole tenant), limiting the blast radius.
 
 ## References
-* [ACD-203: Crypto (Krypton) Gateway – High-Performance Ephemeral Data Plane](../acd/crypto-gateway–high-performance-ephemeral-data-plane.md)
+* [ACD-203: Krypton Agent](../acd/krypton-agent.md)
 * [ADR-601: Crypto (Krypton) Central Orchestration](crypto-core-central-orchestration-and-kek-lifecycle.md)

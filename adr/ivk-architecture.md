@@ -1,3 +1,20 @@
+---
+id: ADR-301
+title: The IVK (Internal Versioned Key) Architecture
+type: Architecture Design Record
+status: Superseded
+date: 2026-11-16
+superseded-by: ADD-203
+---
+
+> **Superseded on 2026-11-16.** No Internal Versioned Key exists in the
+> implementation; the term appears nowhere in `krypton` or `cmk`. The role
+> attributed to it — allowing a key's protection to change without replacing
+> its material — is performed by the separation of **version** from
+> **revision**, specified in
+> [ADD-203](../add/key-version-revision-and-rewrap.md). This record is retained
+> as history and does not describe the implemented system.
+
 # ADR-301: The IVK (Internal Versioned Key) Architecture
 
 | Status | Date | Document Type |

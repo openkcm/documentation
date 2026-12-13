@@ -1,3 +1,21 @@
+---
+id: ADR-204
+title: MasterKey Storage and Shard Encryption Policy
+type: Architecture Design Record
+status: Superseded
+date: 2026-11-16
+superseded-by: ACD-302
+---
+
+> **Superseded on 2026-11-16.** Shards do not exist, because the sharing scheme
+> they belong to is not implemented — see
+> [ADR-202](masterkey-reconstruction-via-shamir-secret-sharing.md). The apex
+> key's protected form is held in a vault named in its own specification, and
+> the providers permitted to protect it are declared. See
+> [ACD-302](../acd/root-of-trust-and-masterkey-bootstrap.md) and
+> [ADD-202](../add/sealer-interface-and-key-material-protection.md). Retained
+> as history.
+
 # ADR-204: MasterKey Storage and Shard Encryption Policy
 
 | Status | Date | Document Type |
