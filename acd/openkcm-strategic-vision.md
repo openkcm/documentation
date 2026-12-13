@@ -1,98 +1,202 @@
-# ACD-100: OpenKCM Strategic Vision & Cryptographic Governance Model
+---
+id: ACD-100
+title: OpenKCM Strategic Vision & Governance Model
+type: Architecture Concept Design
+status: Active
+version: 2.0
+date: 2026-12-11
+supersedes: ACD-100 OpenKCM Strategic Vision & Cryptographic Governance Model
+verified-against: krypton @ 0.4.0, cmk @ main, registry @ main
+---
 
-| Status | Date | Document Type |
+# ACD-100: OpenKCM Strategic Vision & Governance Model
+
+## Document Control
+
+| Version | Date | Change |
 | :--- | :--- | :--- |
-| **Active** | 2026-02-02 | Architecture Concept Design |
+| 1.0 | 2026-11-16 | Rewritten against the implementation. Removed unverified technical claims; replaced the stale architecture image with an inline diagram. |
+| 2.0 | 2026-12-11 | External key binding and AWS KMS are now implemented, so customer custody is a mechanism rather than an intention; added the operator surface. |
 
-## Overview
-**OpenKCM** is the **Value Engine** that enables platforms to win bigger deals, capture higher margins, and operate with zero-risk liability in a world that demands absolute data ownership.
+## 1. Purpose
 
-In the modern sovereign-cloud era, traditional security is a cost center. OpenKCM transforms security into a **market differentiator** by solving the "Trust Paradox"—the conflict between providing total customer data ownership (Sovereignty) and the need for high-scale, cloud-native performance (Speed).
+What OpenKCM is for, how it is divided, and which properties of that division
+are the ones worth selling.
 
-## Structural Pillar: The Governance & Execution Framework
-To achieve absolute sovereignty without performance degradation, OpenKCM enforces a strict separation of duties between the logic of access (**Governance**) and the act of encryption (**Execution**).
+## 2. Context
 
-![high-level-architecture.png](.images/high-level-architecture.png)
+A platform that encrypts customer data on the customer's behalf holds a
+contradiction. The customer wants to be able to withdraw access unilaterally and
+to be certain the provider cannot read their data; the provider wants
+encryption to be fast enough to sit in the path of ordinary requests.
 
-### The Governance Control Plane (The Brain)
-The Governance layer acts as the **source of intent**. It defines strict boundaries for **Identity** (Who) and **Sovereignty** (How), ensuring that policy is mathematically separated from the raw key material used in execution. It is structurally divided into two autonomous components:
+Satisfying only the first produces a system that is safe and unusable.
+Satisfying only the second produces a system whose sovereignty claims rest on
+the provider's good behaviour. OpenKCM is organised around resolving this by
+separating the authority to decide from the ability to execute — and by ensuring
+the top of every key chain is held somewhere the provider cannot reach.
 
-#### CMK Registry: The Identity Authority
-The Registry functions as the **Global Directory** and "Phonebook" of the platform. It is the single source of truth for the existence of a Tenant.
-* **Tenant Lifecycle:** It is the master record for **Onboarding** (Provisioning) and **Offboarding** (Deprovisioning). No cryptographic entity can exist in the system without a valid Registry entry.
-* **Lifecycle Triggers:** It drives the initialization of the data plane by emitting `Tenant.Create` or `Tenant.Delete` signals via **Orbital**. These signals instruct the Krypton Core to allocate or purge the secure memory structures required for L2/L3 keys.
-* **Region Scope:** It enforces **Data Residency** by defining the specific geographical regions where a tenant is authorized to operate. The Krypton Core uses this scope to reject operations outside of the customer's legal jurisdiction.
+## 3. Concept
 
-#### CMK Server: The Sovereign Anchor
-The CMK Server functions as the **Trust Broker** and "Vault Interface." It is the only component capable of bridging the internal system to the Customer's external Root of Trust.
-* **L1 Pointer Management:** It securely stores the **Shadow Reference** (ARN, URL, or Resource ID) to the customer's External L1 Key (e.g., AWS KMS, Azure Key Vault). Crucially, it stores *only* the pointer, never the key itself.
-* **Sovereign Linkage:** It is responsible for pushing the **L1 Pointer** and the **Link/Unlink** status events to the Krypton Core via **Orbital**, effectively "unlocking" the region for business.
-* **The Kill-Switch (Revocation):** It provides the ultimate sovereignty control. When a customer initiates a revocation, the CMK Server broadcasts a high-priority `L1.Revoke` event. This forces the Krypton Core to immediately drop the L2 Tenant Key from memory, rendering all data indecipherable instantly.
+### 3.1 Governance is separate from execution
 
+```mermaid
+flowchart TB
+    subgraph GOV["CMK — governance"]
+        direction TB
+        GOVCORE["tenants · policy · key governance state"]
+        GOVDB[("PostgreSQL<br/>one schema per tenant")]
+        GOVPLUG["plugins ×6"]
+        GOVCORE --- GOVDB
+        GOVCORE --- GOVPLUG
+    end
 
-### The Execution Plane (The Muscle)
-The Execution layer handles the "operational reality" of cryptography. It is designed for zero-latency performance and autonomous security maintenance.
+    REG["Registry — tenants, systems,<br/>regional placement"]
 
-#### Krypton Core: The Regional Authority
-The **Krypton Core** is the "Sovereign Hub" deployed per region. It is the sole authority for **Key Generation** and **Rotation**.
-* **Sovereign Binding:** It uses the L1 Pointer (from CMK Server) to authenticate with the External Provider (via Plugins) and unseal the L2 Tenant Key.
-* **Autonomous Lifecycle (L2/L3):**
-  * **Creation:** Upon receiving a "Create" signal from the Registry, it generates the cryptographically strong L2/L3 key material.
-  * **Rotation:** It owns the internal scheduler and executes **Key Rotation** for L2 and L3 keys autonomously, ensuring keys are always fresh without requiring instructions from the Control Plane.
-* **Gateway Sealing:** It acts as the upstream root for the Krypton Gateways, securely delivering unwrapped L3 Service Keys to authorized nodes.
+    subgraph EXE["Krypton — execution"]
+        direction TB
+        ROOT["root<br/>holds the chain apex and every undelegated span<br/>admin · agent lifecycle · sealing · KMIP when configured"]
+        AGENT["agent<br/>holds a delegated span beginning at a tek<br/>gRPC: keys · key versions · tenants · sealing"]
+        ROOT -->|"configuration"| AGENT
+        AGENT -->|"register · heartbeat"| ROOT
+    end
 
-#### Krypton Gateway: The Edge Interface
-The **Krypton Gateway** is the "High-Speed Switch" deployed close to the workload.
-* **L4 DEK Factory:** Exclusively handles the generation, retrieval, and destruction of ephemeral **L4 Data Encryption Keys**.
-* **Local Persistence:** Uses a **Pluggable Internal Vault** to cache L4 keys locally, ensuring that data plane operations (Encrypt/Decrypt) succeed even if the Core is temporarily unreachable.
-* **KMIP Translation:** Exposes a standardized **KMIP** interface to applications.
+    EXT["Customer's external provider<br/>holds the key the apex is bound to"]
+    WORKLOAD["workloads"]
+    OPS["operators — kr CLI, portal"]
 
-## The Sovereignty Engine: Recursive Unsealing & Key Hierarchy
-OpenKCM enforces security through a tiered key hierarchy where each layer is mathematically bound to the one above it.
+    GOV -->|"cmk-krypton-bridge<br/>signed tasks"| EXE
+    GOV --- REG
+    ROOT <-->|"seal · unseal the apex"| EXT
+    WORKLOAD -->|"gRPC"| AGENT
+    OPS --> GOV
+    OPS --> ROOT
+```
 
-* **L1 (External Root)**: Customer-owned (AWS/Azure/HSM). OpenKCM holds only a Reference (ARN).
-* **L2 (Tenant Root)**: Intermediate key providing mathematical isolation. Unsealed only by the L1.
-* **L3 (Service KEK)**: Isolates specific domains (e.g., "Payments," "Logs").
-* **L4 (Data DEK)**: Ephemeral key for per-record encryption. Generated at the Gateway, wrapped by L3.
+**CMK** decides. It holds tenants, their metadata and the policy governing them,
+tracks where each key stands administratively, and extends to external systems
+through plugins. Its governance data is isolated one database schema per tenant.
 
-## Strategic Advantages
+**The registry** records which tenants and systems exist and where they are
+placed.
 
-| Advantage | Business Meaning | Technical Enabler |
-| :--- | :--- | :--- |
-| **Market Expansion** | Opens Gov, Finance, Defense deals. | **L1 Root Control** (BYOK/HYOK) |
-| **Liability Shift** | No plaintext root keys = Breaches are firewalled. | **Shadow Key Pattern** (Zero-Knowledge) |
-| **Pricing Leverage** | Sell "Sovereign Revocation" as a Platinum Tier. | **Sovereign Kill-Switch** |
-| **Competitive Moat** | True cryptographic isolation per tenant. | **Schema-per-Tenant** Architecture |
-| **Compliance Speed** | Instant, non-repudiable audit trails. | **Sovereign Audit** (Correlation IDs) |
+**Krypton** executes. Its root process holds the apex of each key chain and
+every span not delegated; its agents hold delegated spans and serve the
+workloads. See [ACD-202](krypton-root-authority.md) and
+[ACD-203](krypton-agent.md).
 
-## Operational Capabilities
+**The bridge** connects them, carrying signed tasks rather than bare messages.
 
-### CMK Layer: The Trust Firewall
-The CMK Server acts as the centralized trust broker, ensuring that every interaction is authenticated, authorized, and physically isolated before it ever reaches the cryptographic engine.
+### 3.2 The apex is held outside the platform — and this is now a mechanism
 
-* **Self-Service Sovereign Onboarding**: Enterprises can autonomously link their external trust anchors (AWS KMS, Azure Key Vault, or On-Prem HSMs) via the **CMK Server**. This "Bring Your Own Key" (BYOK) and "Hold Your Own Key" (HYOK) workflow validates ownership without ever exposing the raw key material to the SaaS provider.
-* **Strict Schema-Based Isolation**: The **CMK Server** enforces a hard multi-tenancy model by interacting exclusively with dedicated per-tenant schemas. This guarantees that tenant metadata and policy configurations are cryptographically and logically segregated at the persistence layer, eliminating the risk of cross-tenant data leakage.
-* **Instant Global Revocation**: The **CMK Server** provides a "Sovereign Kill-Switch." When a customer initiates a revocation, the server broadcasts a high-priority `L1.Revoke` event via Orbital. This instantly severs the link between the external root and the internal execution plane, rendering all data undecryptable globally within milliseconds.
+Every key chain terminates upward at an apex bound to a key in a provider the
+customer controls. The platform operates the chain; it does not own the thing
+the chain hangs from.
 
-### Crypto Layer: The Performance Engine
-The Crypto layer is engineered for high-velocity, zero-latency operations, ensuring that strict security requirements never become a bottleneck for application performance.
+Four operations exist over that binding — bind, rotate the credentials, rotate
+the external key, unbind — and they are exposed to operators directly rather
+than through a support request. The customer can also withdraw the platform's
+access in their own provider without involving the platform at all.
 
-* **Advanced Secret Protection**: The **Krypton Core** utilizes **Shamir Secret Sharing (SSS)** to split its master sealing key among multiple operators or secure hardware enclaves. This "Glass Break" protocol ensures that no single administrator or compromised process can ever reconstruct the core's identity or access the raw key memory.
-* **Autonomous Zero-Touch Maintenance**: The **Krypton Core** features a fully autonomous internal scheduler that manages the entire lifecycle of L2 and L3 keys. It executes rotation, versioning, and re-wrapping operations in the background without requiring manual intervention or upstream commands, ensuring keys remain cryptographically fresh without service interruption.
-* **Resilient Edge Operations**: The **Krypton Gateway** decouples availability from connectivity. By utilizing a **Pluggable Internal Vault** (e.g., in-memory Redis, Encrypted SQLite), it caches active L3 service keys and locally persists L4 data keys. This allows the data plane to continue encryption and decryption operations with 100% availability, even during total control plane outages.
+This is what makes withdrawal credible. A customer who removes the platform's
+access has not asked the platform to delete anything; the material beneath
+simply stops being recoverable. Erasure is achieved by withdrawing protection
+rather than by trusting the provider to overwrite data. See
+[ACD-302](root-of-trust-and-masterkey-bootstrap.md).
 
-## Strategic Outcome
-**How Governance (CMK) & Operations (Crypto) Drive Enterprise Value**
+### 3.3 Keys are a declared chain, not a fixed ladder
 
-| Strategic Dimension | CMK (Registry & Server) | Crypto (Core & Gateway) | Combined Impact |
-| :--- | :--- | :--- | :--- |
-| **Market Access** | Unlocks regulated verticals via root-key control. | Enables high-throughput for real-time platforms. | **Opens high-ACV deals** previously blocked by sovereignty concerns. |
-| **Trust & Retention** | Mathematically enforced revocation. | Zero-trust multi-tenancy (no cross-tenant leakage). | **Reduces churn** in regulated segments; customers stay longer. |
+Chain depth and the division of spans between components are deployment
+configuration, validated before a deployment serves traffic. The mechanism is in
+[ACD-301](key-hierarchy-and-roles.md), which also maps the L1–L4 vocabulary used
+in business material onto it.
 
-## Summary
-This document establishes OpenKCM as the **Strategic Growth Catalyst** for the modern sovereign-cloud era. By transforming security from a passive compliance cost into an active market differentiator, it empowers SaaS providers to:
+## 4. Strategic Position
 
-* **Secure High-Value Enterprise Contracts** by satisfying the most stringent global data sovereignty requirements.
-* **Enhance Tiered Monetization** by positioning advanced cryptographic isolation as a premium capability.
-* **Minimize Operational Liability** by ensuring the provider never possesses plaintext root-key material (via the **Shadow Key Pattern**).
-* **Eliminate Performance Bottlenecks** through a decentralized, gateway-native cryptographic model designed for sub-millisecond global execution.
+Each row names what it rests on, so a claim can be checked rather than taken.
+
+| Advantage | What it rests on |
+| :--- | :--- |
+| Access to regulated segments | The apex is bound to a key in a provider the customer controls; the platform holds credentials to use it, never the material. |
+| Credible revocation | Withdrawing protection — by the platform or by the customer in their own provider — renders material beneath unrecoverable without a data operation. |
+| Per-tenant isolation of governance data | CMK gives each tenant its own database schema, enforced by the database rather than by query discipline. |
+| Tenant-bound key identity | Tenant forms part of every key version's identity and of every protection operation, so protected material is not transferable between tenants. |
+| Deployment flexibility without forks | Chain depth and component topology are configuration; one build serves a development cluster and a multi-region deployment. |
+| Separation of powers over change | Approval and confirmation are distinct transitions, so multi-party control over administrative change is expressible in the platform rather than in procedure. |
+| Extensibility at the edges | CMK integrates through six plugin families; Krypton's protection layer took on a new external provider without any caller changing. |
+
+## 5. Rationale
+
+**Governance and execution are separate services** because the authority to
+decide who may use a key and the ability to use it are different powers, and
+combining them means an administrator of one is implicitly an administrator of
+the other.
+
+**The apex sits outside the platform** because sovereignty claims that depend on
+provider behaviour are not sovereignty claims. Placing the top of the chain in
+the customer's own provider makes withdrawal a mechanical consequence rather
+than a request.
+
+**Depth and topology are configuration** because deployments differ in shape
+more than in kind, and a build per shape multiplies the surface that has to be
+assured.
+
+## 6. Implications
+
+**Commercially.** The properties worth selling are the ones that hold without
+trusting the operator: external apex custody, withdrawal by protection removal,
+database-enforced separation of governance data, and multi-party control over
+change. Claims about latency or availability are deployment outcomes, not
+architectural guarantees.
+
+**Operationally.** Governance availability and execution availability are
+distinct. Agents depend on the root for configuration at startup.
+
+**For compliance.** Tenant identity participates in key identity and in every
+protection operation; CMK's governance data is separated by schema; the
+mechanisms permitted to protect an apex are enumerated in configuration.
+
+## 7. Boundaries
+
+This document does not claim:
+
+- **Threshold protection of a sealing key.** No Shamir or other (M,N) scheme is
+  implemented, and nothing here satisfies dual control over *key recovery*. See
+  [ACD-302](root-of-trust-and-masterkey-bootstrap.md).
+- **Distribution of service keys to edge components.** Protection crosses a
+  component boundary as an operation, not as key material handed outward.
+- **A KMIP interface at the edge.** KMIP is served by the Krypton root, only
+  when configured, and implements two read operations. See
+  [ACD-303](kmip-interface.md).
+- **Uninterrupted operation during a control-plane outage.** Availability under
+  partition is a deployment property and is not asserted here.
+- **Latency figures.** No throughput or latency guarantee is an architectural
+  property of this design, and Krypton is not instrumented to measure one. See
+  [ADD-502](../add/metrics-and-health-introspection.md).
+- **Database-enforced isolation of key data.** CMK's governance data is
+  schema-separated; Krypton's key data is separated in the application and in
+  key identity. See [ADD-402](../add/tenant-isolation-and-persistence.md).
+- **A catalogue of supported external providers.** One is implemented.
+
+## 8. Note on Diagrams
+
+The architecture diagram above is authored inline as Mermaid rather than kept as
+an image, so that it is reviewable in a pull request and cannot drift from the
+text around it without that drift being visible.
+
+Two raster assets remain in `acd/.images/` and neither is referenced:
+
+- `high-level-architecture.png` depicts the superseded Core/Gateway
+  arrangement, with KMIP interfaces at both tiers and four CMK plugin families.
+  It contradicts this document and should not be reused as it stands.
+- `key-chain-representation.png` lost its only referrer when the L1→L4
+  hierarchy document was retired.
+
+## 9. References
+
+- [ACD-101: CMK Governance Control Plane](cmk-governance-control-plane.md)
+- [ACD-202: Krypton Root Authority](krypton-root-authority.md)
+- [ACD-203: Krypton Agent](krypton-agent.md)
+- [ACD-301: Key Hierarchy, Roles & Topology](key-hierarchy-and-roles.md)
+- [ACD-302: Root of Trust & Apex Protection](root-of-trust-and-masterkey-bootstrap.md)
+- [ADD-105: Krypton Operator CLI](../add/krypton-operator-cli.md)

@@ -1,3 +1,23 @@
+---
+id: ADR-103
+title: Multi-Tenant Isolation & Pluggable Storage Strategy
+type: Architecture Design Record
+status: Amended
+date: 2026-11-16
+amended-by: ADD-402
+---
+
+> **Amended on 2026-11-16.** The decision to isolate tenants holds, but the
+> mechanisms differ between services and one claimed mechanism is absent.
+> CMK isolates governance data by **database schema per tenant**, which is
+> database-enforced. Krypton isolates key data **in the application and in key
+> identity**: tenant forms part of every key version's identity and of the
+> authenticated data of every protection operation. **No row-level security
+> policy exists in any active repository**, so a deployment requiring
+> database-enforced separation of key data as a control independent of
+> application correctness must add it. See
+> [ADD-402](../add/tenant-isolation-and-persistence.md).
+
 # ADR-103: Multi-Tenant Isolation & Pluggable Storage Strategy
 
 | Status | Date | Document Type |

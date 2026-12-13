@@ -1,3 +1,30 @@
+---
+id: ADR-202
+title: MasterKey Reconstruction via Shamir Secret Sharing
+type: Architecture Design Record
+status: Superseded
+date: 2026-11-16
+superseded-by: ACD-302
+---
+
+> **Superseded on 2026-11-16.** No Shamir or other threshold-sharing scheme is
+> implemented; the term appears nowhere in `krypton`. The apex key is protected
+> by providers drawn from a declared allow-list, several of which may protect
+> it concurrently — a redundancy control, not a split-knowledge one, since any
+> one provider suffices to recover the key. See
+> [ACD-302](../acd/root-of-trust-and-masterkey-bootstrap.md) and
+> [ADD-202](../add/sealer-interface-and-key-material-protection.md).
+>
+> **Compliance note.** This record, and material citing it, presented threshold
+> sharing as satisfying dual-control obligations such as PCI-DSS Req 3.7.2 and
+> NIST SP 800-57 M-of-N custodianship. No implemented control satisfies those on
+> this basis. Multi-party control over *administrative* change is available
+> through the governance approval workflow — see
+> [ACD-102](../acd/portal-and-multi-party-authorization.md) — which is a
+> different control over a different object.
+>
+> Retained as history.
+
 # ADR-202: MasterKey Reconstruction via Shamir Secret Sharing
 
 | Status | Date | Document Type |

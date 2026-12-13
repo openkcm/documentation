@@ -1,3 +1,25 @@
+---
+id: ADR-201
+title: MasterKey Immutability & Volatile Memory
+type: Architecture Design Record
+status: Amended
+date: 2026-11-16
+amended-by: ACD-302
+---
+
+> **Reaffirmed and amended on 2026-11-16.** Both decisions hold. There is no
+> operation that rotates the apex key's material — the root key RPC surface
+> offers only provider addition, credential rotation, provider-key rotation and
+> provider removal — and unsealed material is held in protected memory that is
+> not swapped and is overwritten after use.
+>
+> Two amendments. There is **one** apex key per chain, not three: no
+> `MasterCryptoKey` or `MasterSigningKey` exists, and material elsewhere
+> describing a three-key split does not correspond to the implementation.
+> Where other documents claimed the apex could be rotated, this record was the
+> correct one. See
+> [ACD-302](../acd/root-of-trust-and-masterkey-bootstrap.md).
+
 # ADR-201: MasterKey Immutability & Volatile Memory
 
 | Status | Date | Document Type              |

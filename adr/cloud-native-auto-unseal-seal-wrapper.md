@@ -1,3 +1,22 @@
+---
+id: ADR-203
+title: Cloud-Native Auto-Unseal (Seal Wrapping)
+type: Architecture Design Record
+status: Amended
+date: 2026-11-16
+amended-by: ACD-302
+---
+
+> **Amended on 2026-11-16.** The decision to recover the apex key automatically
+> from an external provider, rather than through a manual ceremony, holds and
+> is how the system works. Two corrections: this is not one of several seal
+> modes — there is no threshold alternative to choose between, so it is simply
+> how the apex is protected; and the permitted providers are an **allow-list**
+> declared in the apex's own specification, with at least one required, several
+> permitted concurrently. See
+> [ACD-302](../acd/root-of-trust-and-masterkey-bootstrap.md) and
+> [ADD-202](../add/sealer-interface-and-key-material-protection.md).
+
 # ADR-203: Cloud-Native Auto-Unseal (Seal Wrapping)
 
 | Status | Date | Document Type |

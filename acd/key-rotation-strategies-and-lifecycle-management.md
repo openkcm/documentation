@@ -1,93 +1,147 @@
-# ACD-304: Key Rotation Strategies & Lifecycle Management
+---
+id: ACD-304
+title: Key Rotation & Lifecycle Management
+type: Architecture Concept Design
+status: Active
+date: 2026-11-16
+supersedes: ACD-304 Key Rotation Strategies & Lifecycle Management
+specified-by: ADD-203, ADD-204
+---
 
-| Status | Date | Document Type |
-| :--- | :--- | :--- |
-| **Active** | 2026-02-02 | Architecture Concept Design |
+# ACD-304: Key Rotation & Lifecycle Management
 
-## Overview
-Key Rotation is the "heartbeat" of a healthy cryptographic system. In the OpenKCM ecosystem, rotation is not merely a compliance checkbox but a strategic capability that ensures **Perfect Forward Secrecy** and limits the "Blast Radius" of any potential compromise.
+## Purpose
 
-This document defines the lifecycle logic for the entire L1–L4 hierarchy. It establishes how OpenKCM handles the complex transition from "Old Keys" to "New Keys" without disrupting high-throughput SaaS operations, utilizing a philosophy of **"Lazy Re-encryption"** for data and **"Active Re-wrapping"** for keys.
+How a key enters service, how it leaves it, and what rotating a key high in a
+chain costs the keys and data beneath it.
 
+## Context
 
+Rotation in a deep key chain has an obvious failure mode. If rotating a key
+means replacing its material, and every key beneath it is protected by that
+material, then rotating near the top of a chain cascades into regenerating
+everything below — and re-encrypting the data protected by the bottom layer.
+Under that model, rotation frequency is bounded by the volume of data in the
+system, which inverts the intended relationship between hygiene and scale.
 
-## The Versioning Paradigm
-In OpenKCM, a "Key" is not a static object; it is a **Versioned Chain**.
-* **Active Version (Encryption):** There is only *one* version used for *new* encryption operations (e.g., `L3_v5`).
-* **Retired Versions (Decryption):** Previous versions (e.g., `L3_v1`...`v4`) remain available strictly for *decryption* of existing data until they are formally archived or purged.
+The architecture avoids this by separating the material of a key from its
+protection, so that rotation upward propagates as re-protection rather than
+regeneration.
 
-This allows the platform to rotate keys instantly without needing to re-encrypt terabytes of historical data immediately.
+## Concept
 
-## Rotation Strategies by Layer
+### Keys enter service in two steps
 
-The rotation strategy differs for each layer of the hierarchy based on ownership and scope.
+A key becomes usable through two distinct operations: it is first announced,
+then activated. Both are addressed at a tenant, a key, or a specific key
+version.
 
-### L1 Rotation (Customer Driven)
-The **L1 Root Key** lives in the customer's external KMS (AWS/Azure/GCP).
-* **Trigger:** The customer rotates the key in their cloud console (or via automated policy).
-* **OpenKCM Action:** OpenKCM detects the change (or receives a signal via the **CMK Service**).
-* **Mechanism (Active Re-wrap):**
-    1.  The **Core** fetches the encrypted L2 Blob (currently wrapped by `L1_v1`).
-    2.  The Core sends it to the External KMS to `Decrypt` (using `L1_v1`).
-    3.  The Core sends the plaintext L2 back to the External KMS to `Encrypt` (using `L1_v2`).
-    4.  The new L2 Blob is saved to the Registry.
-* **Impact:** Zero downtime. The internal L2 key material does not change, only its "envelope" changes.
+Separating them means the existence of a key and its usability are independent
+facts. A key can be present, known to the components that will use it, and not
+yet in service — so the moment it enters service is an explicit act rather than
+a side effect of creation. This matters most when a key must exist in several
+places before any of them begins using it.
 
-### L2 & L3 Rotation (Core Governance)
-These keys (Tenant and Service keys) are managed entirely by the **OpenKCM Core**.
-* **Trigger:** Time-based (e.g., every 90 days) or Event-based (e.g., "Compromise Detected").
-* **Strategy: Versioned Rolling.**
-    1.  **Generate:** Core generates new random key material (`L3_v2`).
-    2.  **Promote:** Core updates the Registry to set `L3_v2` as `State=Active`.
-    3.  **Retain:** Core marks `L3_v1` as `State=Deactivated` (Decrypt-Only).
-    4.  **Distribute:** **Orbital** pushes the new `L3_v2` to all connected **Gateways**.
-* **Gateway Behavior:** The Gateway immediately uses `L3_v2` for new `Create` operations. It keeps `L3_v1` in cache to service `Get` requests for older records.
+### Lifecycle is a defined sequence of states
 
-### L4 Rotation (Ephemeral High-Velocity)
-L4 keys are Data Encryption Keys (DEKs) managed by the **Gateway**.
-* **Trigger:** Per-Transaction or Per-Session.
-* **Strategy: Disposable.**
-    * L4 keys are rarely "rotated" in the traditional sense. They are generated once, used to encrypt a record, and then stored.
-    * **Data Rotation:** To "rotate" an L4 key effectively means to **Re-encrypt the Data** (Application reads record, decrypts, Gateway generates *new* L4, Application encrypts, saves). This is an application-layer concern.
-    * **Envelope Rotation:** The Gateway *can* re-wrap an existing L4 key with a new L3 key (without decrypting the data itself) if the L4 is stored in the **Gateway Pluggable Vault**.
+A key progresses through states from creation to destruction, including a
+reversible withheld state and terminal states for compromise and destruction.
+The states and their meanings are specified in
+[ADD-204](../add/key-lifecycle-states-and-key-tree.md), and follow NIST
+SP 800-57 Part 1.
 
-## Re-Encryption Strategies: Handling Historical Data
+### Rotating a parent re-protects its children
 
-When a key rotates, what happens to the data encrypted by the old key? OpenKCM supports two distinct models.
+A key's protected form is identified by two numbers: which material it is, and
+which protection of that material is current. Generating new material advances
+the first; re-protecting existing material under a new parent advances the
+second.
 
-### 1. Lazy Re-encryption (Default - High Performance)
-* **Logic:** "New data uses new keys; old data stays on old keys."
-* **Mechanism:** When L3 rotates from `v1` to `v2`, the Gateway simply keeps `v1` available in cache.
-* **Pros:** Zero IOPS impact on the storage layer. Instant rotation.
-* **Cons:** If `v1` is compromised, historical data is still vulnerable until re-encrypted.
+Rotating a key therefore has a bounded consequence. Its children keep their
+material and gain a new protection; their children are untouched, because
+nothing about them changed. Data encrypted under a data key is never implicated,
+because the data key's material is the same material it always was.
 
-### 2. Active Key Re-Wrapping (Security Hygiene)
-* **Logic:** "Protect the keys that protect the data."
-* **Mechanism:** When L2 rotates, we do not touch the data (L4). Instead, we re-encrypt the **Intermediate Keys (L3)**.
-    * The Core identifies all L3 Keys wrapped by `L2_v1`.
-    * The Core decrypts them and immediately re-wraps them with `L2_v2`.
-    * Once finished, `L2_v1` is destroyed.
-* **Benefit:** This achieves **Cryptographic Erasure** of the old L2 version without needing to touch the petabytes of actual customer data (L4).
+This is the property that makes rotation independent of data volume. The work of
+rotating a key is proportional to the number of keys directly beneath it, not to
+the amount of data in the system.
 
-## The Lifecycle State Machine
+### Re-protection is ordered, asynchronous, and observable
 
-| State | KMIP Equivalent | Capabilities | Transition Logic |
-| :--- | :--- | :--- | :--- |
-| **PRE_ACTIVE** | `Pre-Active` | None | Key generated in Core but not yet distributed to Gateways. |
-| **ACTIVE** | `Active` | Encrypt (Wrap) & Decrypt (Unwrap) | The primary key for all new write operations. |
-| **DEPRECATED** | `Deactivated` | Decrypt (Unwrap) Only | Rotated out. Used only to read historical data. |
-| **COMPROMISED** | `Compromised` | Blocked | Emergency state. All operations rejected immediately. |
-| **DESTROYED** | `Destroyed` | None | Cryptographically erased. Irreversible data loss. |
+Re-protection proceeds downward from the rotated key, because each child's new
+protection depends on its parent's new material being in place. It is dispatched
+as work scoped to a chain position rather than to individual keys, and a key
+whose re-protection is in flight records that fact.
 
-## Event-Driven "Emergency" Rotation
-In the event of a suspected breach, the **Orbital** engine can trigger an **Emergency Rotation**:
-1.  **Command:** Admin triggers "Rotate & Revoke" for Tenant X via **CMK Portal**.
-2.  **Broadcast:** Orbital notifies all Regional Cores and Gateways.
-3.  **Execution:**
-    * New L2/L3 versions are generated immediately.
-    * Old versions are marked `COMPROMISED`.
-    * **Gateways** flush their caches of the compromised key ID.
-    * **Result:** Any attempt to decrypt data protected by the compromised key fails instantly across the entire mesh.
+An interrupted re-protection is therefore a resumable state rather than an
+ambiguous one: the affected keys are identifiable, and the work can be retried
+from where it stopped. The orchestration is specified in
+[ADD-203](../add/key-version-revision-and-rewrap.md).
 
-## Summary
-ACD-304 defines how OpenKCM manages the dimension of **Time** in cryptography. By decoupling **Key Rotation** (changing the L2/L3 master keys in the Core) from **Data Re-encryption** (rewriting L4 records at the Edge), OpenKCM allows SaaS platforms to maintain military-grade security posture—rotating keys daily or hourly if needed—without incurring the massive performance penalty of rewriting databases.
+### Withdrawing protection erases what it protected
+
+A key whose protection is withdrawn — by destroying the material that protected
+it, or by destroying a tenant's vault contents — becomes unrecoverable without
+any operation on the data beneath it. Erasure is achieved at the top of the
+chain and inherited downward. See
+[ACD-302](root-of-trust-and-masterkey-bootstrap.md).
+
+## Rationale
+
+**Material and protection are separated** so that rotation cost tracks chain
+width rather than data volume. The alternative couples a security practice to a
+capacity property, which means the practice degrades exactly as a deployment
+grows.
+
+**Introduction is two-phase** because in a distributed topology a key must be
+present in more than one place before any of them relies on it. A single
+create-and-use operation would make the window between those two conditions
+invisible.
+
+**Re-protection is asynchronous and recorded** because it is a multi-key
+operation that can fail part-way. Recording progress per key makes partial
+completion a state the system can reason about, instead of something inferred
+by comparing timestamps.
+
+## Implications
+
+**For operators.** Rotating a key high in a chain does not require a data
+migration. Rotation progress is observable per key, and an interrupted rotation
+is resumable.
+
+**For integrators.** A key's identity includes which protection of it is
+current, so a cached reference to a key version may be superseded by a
+re-protection without the key's material having changed.
+
+**For compliance.** Rotation of an upper key is evidenced as re-protection of
+its descendants, and cryptographic erasure is achieved by withdrawing
+protection rather than by overwriting data.
+
+## Boundaries
+
+This concept does not provide:
+
+- **A `deprecated` state.** The lifecycle has no such state; the withdrawn-from-
+  new-work state is `deactivated`. Documents mapping a `DEPRECATED` state onto
+  KMIP's `Deactivated` describe a set of states that does not match the
+  implementation, which also includes a reversible `suspended` state they omit.
+- **Distribution of key material to agents.** Rotation does not push new key
+  material outward to agents for caching. Protection crosses component
+  boundaries as an operation, not as a key; see
+  [ACD-203](krypton-agent.md).
+- **Data re-encryption.** Re-encrypting data under a new data key is an
+  application concern. The architecture's rotation mechanism deliberately leaves
+  data untouched.
+- **A rotation policy engine.** How rotation is scheduled or triggered — by
+  time, by policy, or by an operator — is outside this concept, which defines
+  what rotation does rather than when it happens.
+- **Rotation of the chain apex.** The apex's material is not rotated; its
+  protection is. See [ACD-302](root-of-trust-and-masterkey-bootstrap.md).
+
+## References
+
+- [ACD-301: Key Hierarchy, Roles & Topology](key-hierarchy-and-roles.md)
+- [ACD-302: Root of Trust & Apex Protection](root-of-trust-and-masterkey-bootstrap.md)
+- [ADD-203: Key Version, Revision & Re-wrap Orchestration](../add/key-version-revision-and-rewrap.md)
+- [ADD-204: Key Lifecycle States & Key Tree Traversal](../add/key-lifecycle-states-and-key-tree.md)
+- [NIST SP 800-57 Part 1 Rev. 5](https://csrc.nist.gov/pubs/sp/800/57/pt1/r5/final)

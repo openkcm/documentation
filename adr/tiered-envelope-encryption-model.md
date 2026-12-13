@@ -1,3 +1,21 @@
+---
+id: ADR-102
+title: Tiered Envelope Encryption (L1–L4)
+type: Architecture Design Record
+status: Amended
+date: 2026-11-16
+amended-by: ACD-301
+---
+
+> **Amended on 2026-11-16.** The decision to use envelope encryption, in which
+> each key is wrapped by the key above it, holds and is implemented. The fixed
+> four-tier model is not how it was built: the chain is declared per deployment,
+> of arbitrary depth, with structural meaning carried by four **roles** —
+> `root`, `kek`, `tek`, `dek` — rather than by tier numbers. The L1–L4 names map
+> onto the implemented model, and that mapping is kept in one place:
+> [ACD-301, Appendix A](../acd/key-hierarchy-and-roles.md#appendix-a-the-l1l4-profile).
+> Read the tiers below as a profile, not as the architecture.
+
 # ADR-102: Tiered Envelope Encryption (L1–L4)
 
 | Status | Date | Document Type |
@@ -91,5 +109,5 @@ The **OpenKCM Crypto (Krypton)** requires a "Key of Keys" to protect the IVKs an
     * *Acceptance:* This is a feature, not a bug. It is the definition of sovereignty.
 
 ## References
-* [ACD-301: The Layered Key Hierarchy](../acd/layered-key-hierarchy-(L1→L4).md)
+* [ACD-301: Key Hierarchy, Roles & Topology](../acd/key-hierarchy-and-roles.md)
 * [ACD-302: Root of Trust & MasterKey Bootstrap](../acd/root-of-trust-and-masterkey-bootstrap.md)

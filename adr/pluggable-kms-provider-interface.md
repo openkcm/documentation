@@ -1,3 +1,22 @@
+---
+id: ADR-501
+title: Pluggable KMS Provider Interface
+type: Architecture Design Record
+status: Amended
+date: 2026-11-16
+amended-by: ACD-401
+---
+
+> **Amended on 2026-11-16.** The decision to abstract external providers behind
+> an interface holds. It was implemented as **three** separate extension points
+> rather than one: CMK's plugin catalog (six families), Krypton's vault
+> providers (where material rests), and Krypton's sealers (how material is
+> protected). Only the third is constrained by an allow-list, because only it
+> carries cryptographic weight. Note also that CMK's built-in plugin
+> implementations are no-ops with one exception, so a default deployment
+> propagates nothing at those boundaries. See
+> [ACD-401](../acd/extension-points-plugins-vaults-and-sealers.md).
+
 # ADR-501: Pluggable KMS Provider Interface
 
 | Status | Date | Document Type |
@@ -42,6 +61,6 @@ The KSI layer acts as an "Error Translator."
 * **Debugging Complexity:** An error in the abstraction layer can mask the true root cause from the underlying vendor driver.
 
 ## References
-* [ACD-401: Pluggable Keystore Interface (KSI) Framework](../acd/pluggable-keystore-interface-ksi-framework.md)
+* [ACD-401: Extension Points — Plugins, Vaults & Sealers](../acd/extension-points-plugins-vaults-and-sealers.md)
 * [AWS KMS API Reference](https://docs.aws.amazon.com/kms/latest/APIReference/)
 * [Azure Key Vault REST API](https://learn.microsoft.com/en-us/rest/api/keyvault/)

@@ -1,48 +1,81 @@
 # OpenKCM Architecture Design Document (ADD) Index
 
-### I. Core Infrastructure & Execution Services
+Architecture Design Documents are **specifications**: the schema an operator
+writes, the rules applied to it, the diagnostics emitted when it is rejected,
+and the structures a component implements. Where an ACD explains why a design is
+shaped as it is, an ADD states what it is precisely enough to build against.
 
-* **ADD-101: CMK Control Plane & Registry**
-    * **Concept**: Registry database schemas, Governance API specification, and tenant onboarding state machines.
-* **ADD-102: Crypto (Krypton) Engine (Regional)**
-    * **Concept**: Regional execution logic, MasterKey memory management, and L1→L3 unsealing sequences.
-* **ADD-103: Crypto (Krypton) Gateway Module (Sidecar)**
-    * **Concept**: High-throughput L4 DEK lifecycle, local caching strategies (LRU), and application sidecar design.
-* **ADD-104: Sovereign Portal & BYOK Workflows**
-    * **Concept**: Frontend-to-Backend contracts for the "Kill-Switch" and key linkage Wizards.
+Concepts live in [`acd/`](../acd/README.md); decisions live in
+[`adr/`](../adr/README.md).
 
-### II. Key Lifecycle & Root of Trust
+## Conventions
 
-* **ADD-201: Hierarchical Envelope Encryption**
-    * **Concept**: Technical specification for L1→L4 wrapping formats and AES-GCM header structures.
-* **ADD-202: MasterKey Unsealing State Machine**
-    * **Concept**: Shamir (M,N) reconstruction protocols and Seal/Auto-unseal initialization flows.
-* **ADD-203: IVK & L2 Rotation Logic**
-    * **Concept**: Orchestration of background "Lazy Re-encryption," Internal Versioned Key (IVK) management, and transition states.
+All seventeen documents exist and are Active. Each carries YAML front matter
+with `id`, `title`, `type`, `status`, `date`, the ACD it implements, and where
+applicable `supersedes`. Each ends with a **Source of Truth** table naming the
+files that back it, so a reader can re-verify a statement rather than
+re-investigate it.
 
-### III. Protocols & Secure Communications
+Written on 2026-11-16 against the `krypton`, `cmk`, `registry`, `orbital` and
+`extauthz` repositories. Seven identifiers were retargeted because their
+declared subjects — Shamir reconstruction, the Internal Versioned Key,
+row-level security, a gateway component — described mechanisms that do not
+exist. No document had ever been published under those identifiers, so no
+external reference was broken.
 
-* **ADD-301: KMIP 1.4 Implementation Profile**
-    * **Concept**: Supported operation mapping (Get/Create/Destroy) and Protobuf/TTL message formats.
-* **ADD-302: mTLS & Identity Mapping**
-    * **Concept**: Certificate parsing logic, SPIFFE ID validation, and SubjectCN-to-TenantID authorization binding.
-* **ADD-303: Secure Memory & Zeroization**
-    * **Concept**: Go implementation details for `runtime/secret` handling, `mlock` OS calls, and memory purging routines.
+Where a mechanism is absent, the document says so rather than omitting the
+subject. [ADD-502](metrics-and-health-introspection.md) is largely such a
+document, and [ADD-301](kmip-implementation-profile.md) and
+[ADD-404](plugin-catalog.md) each carry a finding an operator needs before
+relying on them.
 
-### IV. Global Connectivity & Data Integrity
+---
 
-* **ADD-401: Orbital Library & Task Dispatch**
-    * **Concept**: Message broker topology and idempotent reconciliation logic using the `orbital` library. Defines `TaskRequest` and `TaskResponse` Protobufs for "at-least-once" delivery.
-* **ADD-402: Regional Keystore & RLS Schema**
-    * **Concept**: PostgreSQL Row-Level Security (RLS) definitions and regional metadata persistence specifications.
-* **ADD-403: Pluggable Keystore Interface (KSI)**
-    * **Concept**: Driver specifications for adapting external L1 providers (AWS KMS, Azure KV, GCP KMS) into a unified internal interface.
-* **ADD-404: Universal Plugin Framework**
-    * **Concept**: Architecture for the gRPC-based plugin system. Defines contract interfaces for Identity (OIDC/SPIFFE), Notification (Webhooks), and System Info extensions to decouple core logic from external integrations.
+## I. Core Infrastructure & Execution Services
 
-### V. Audit & Observability
+* [**ADD-101: CMK Control Plane & Registry**](cmk-control-plane-and-registry.md)
+  * The domain models of both governance services and the structure of the CMK daemon. Note that the registry has no service or application entity.
+* [**ADD-102: Krypton Root Authority Services**](krypton-root-authority-services.md) · retargeted
+  * Served interfaces, root key provider administration, agent lifecycle RPCs, and the administrative action and target types.
+* [**ADD-103: Krypton Agent Services**](krypton-agent-services.md) · retargeted
+  * Startup and registration sequence, served gRPC services, local persistence, and span constraints. Agents serve no KMIP.
+* [**ADD-104: Workflow & Portal Contracts**](workflow-and-portal-contracts.md) · retargeted
+  * The eight approval transitions, why approval and confirmation are separate, and which objects workflows cover.
 
-* **ADD-501: Cryptographic Audit & Traceability**
-    * **Concept**: Non-repudiable log formats, Merkle Tree signing chains, and Cloud KMS correlation ID tracking.
-* **ADD-502: Metrics & Health Introspection**
-    * **Concept**: Prometheus metric definitions for cryptographic operations, latency histograms, and "Checker" sidecar health probes.
+## II. Key Lifecycle & Root of Trust
+
+* [**ADD-201: Key Hierarchy & Topology Configuration Contract**](key-hierarchy-and-topology-configuration.md) · retargeted
+  * The chain and topology schema, every startup validation rule, and all seventeen error identifiers with their messages.
+* [**ADD-202: Sealer Interface & Key Material Protection**](sealer-interface-and-key-material-protection.md) · retargeted
+  * The sealing interface, its request and response contract, implementation requirements, and the available sealers.
+* [**ADD-203: Key Version, Revision & Re-wrap Orchestration**](key-version-revision-and-rewrap.md) · retargeted
+  * The key version record, the authenticated binding, and the re-wrap sequence. Replaces the IVK specification.
+* [**ADD-204: Key Lifecycle States & Key Tree Traversal**](key-lifecycle-states-and-key-tree.md) · added
+  * Lifecycle states, processing states, the key tree and its traversal order, and key layers as units of work.
+
+## III. Protocols & Secure Communications
+
+* [**ADD-301: KMIP Implementation Profile**](kmip-implementation-profile.md) · retargeted
+  * The complete served surface: two operations, four attributes, read-only. Root-side and optional.
+* [**ADD-302: Transport Identity & Authorization Mapping**](transport-identity-and-authorization.md) · retargeted
+  * The two authorization checks, what each is composed of, and why neither substitutes for the other.
+* [**ADD-303: Secure Memory & Zeroization**](secure-memory-and-zeroization.md)
+  * The `runtimesecret` build requirement, the protected container, per-platform memory locking, protection at the RPC boundary, and destruction.
+
+## IV. Connectivity & Data Integrity
+
+* [**ADD-401: Orbital Library & Task Dispatch**](orbital-library-and-task-dispatch.md)
+  * Twelve job states, four task states, job groups, events, cursors, labels, and the signing and verification of task requests and responses.
+* [**ADD-402: Tenant Isolation & Persistence**](tenant-isolation-and-persistence.md) · retargeted
+  * Schema-per-tenant in CMK, tenant-scoped records and cryptographic binding in Krypton, and an explicit statement that no row-level security exists.
+* [**ADD-403: Vault Providers**](vault-providers.md) · retargeted
+  * The six-operation vault interface, named and typed provider specification, and the available backends.
+* [**ADD-404: Plugin Catalog**](plugin-catalog.md) · retargeted
+  * The six families and their built-in implementations — every one a no-op except SCIM, so a default deployment propagates nothing outward.
+
+## V. Audit & Observability
+
+* [**ADD-501: Audit Record Format**](audit-record-format.md) · retargeted
+  * Audit emitted as OpenTelemetry log records, which subjects are audited, and the properties not provided — including the absence of tamper-evidence.
+* [**ADD-502: Metrics & Health Introspection**](metrics-and-health-introspection.md)
+  * What each service provides, and the finding that Krypton has no metrics instrumentation at all.
